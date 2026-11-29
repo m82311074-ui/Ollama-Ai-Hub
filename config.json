@@ -1,0 +1,16 @@
+{
+  "agents": {
+    "reviewer": {
+      "enabled": true,
+      "model": "qwen2.5-coder:7b"
+    },
+    "developer": {
+      "enabled": true,
+      "model": "qwen3-coder:30b"
+    },
+    "tester": {
+      "enabled": true,
+      "model": "phi4-mini:latest"
+    }
+  }
+}
