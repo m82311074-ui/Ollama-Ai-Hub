@@ -1,9 +1,8 @@
-"""Multi-agent pipeline: Reviewer participates in every iteration.
+"""Configurable multi-agent pipeline for Reviewer, Developer and Tester roles.
 
-When a tester marks the code NEEDS_FIX, the next round runs
-Reviewer (with tester feedback) → Developer → Tester again.
-No iteration ever bypasses Reviewer (no 2-model-only exchange).
-Thinking tokens are emitted as separate events for the UI.
+Each iteration follows the enabled order saved in app configuration. When the
+pipeline includes a Reviewer and Tester, a NEEDS_FIX verdict starts another
+iteration. Thinking tokens are emitted separately for the UI.
 """
 from __future__ import annotations
 
@@ -29,6 +28,7 @@ class MultiAgentRunner:
         max_iterations: int = 2,
         enabled_agents: tuple[str, ...] | list[str] = ALL_AGENTS,
         enable_thinking: bool = True,
+        pipeline: list[dict] | None = None,
     ):
         self.client = client
         self.models = {
@@ -42,6 +42,20 @@ class MultiAgentRunner:
         self.max_iterations = max(1, int(max_iterations))
         self.enabled = set(enabled_agents) & set(ALL_AGENTS)
         self.enable_thinking = bool(enable_thinking)
+        self.pipeline = [dict(item) for item in (pipeline or [
+            {"id": role, "role": role, "enabled": role in self.enabled,
+             "model": self.models[role]} for role in ALL_AGENTS
+        ]) if item.get("enabled") and item.get("role") in ALL_AGENTS]
+        agent_types = {
+            "reviewer": ReviewerAgent,
+            "developer": DeveloperAgent,
+            "tester": TesterAgent,
+        }
+        self.pipeline_agents = [
+            (item, agent_types[item["role"]](item.get("model") or
+                                               self.models[item["role"]]))
+            for item in self.pipeline
+        ]
 
     def start(self, task: str, events: Queue, stop_flag: threading.Event,
               follow_up_context: dict | None = None) -> threading.Thread:
@@ -68,10 +82,14 @@ class MultiAgentRunner:
             previous_code = (follow_up_context or {}).get("last_code", "")
             follow_up = (follow_up_context or {}).get("follow_up", "")
 
-            reviewer_on = "reviewer" in self.enabled
-            effective_iter = self.max_iterations if reviewer_on else 1
+            reviewer_on = any(item["role"] == "reviewer"
+                              for item, _ in self.pipeline_agents)
+            tester_on = any(item["role"] == "tester"
+                            for item, _ in self.pipeline_agents)
+            effective_iter = (self.max_iterations
+                              if reviewer_on and tester_on else 1)
 
-            last_review = ""
+            last_review = existing_review
             last_code = previous_code
             last_feedback = ""
 
@@ -80,67 +98,57 @@ class MultiAgentRunner:
                     events.put(("cancelled", "pipeline"))
                     return
 
-                # ===== Reviewer =====
-                if reviewer_on:
-                    if iteration == 1 and existing_review and follow_up:
-                        review = existing_review
-                        events.put(("stage_done", "reviewer", review, iteration))
-                    else:
-                        r_msgs = self._reviewer_messages(
-                            task, last_review, last_feedback, iteration,
-                        )
-                        review = self._run_stage(
-                            "reviewer", self.reviewer, r_msgs,
-                            events, stop_flag, iteration=iteration,
-                            keep_alive=0,
-                        )
-                        if review is None:
+                verdict = "PASS"
+                for position, (entry, agent) in enumerate(self.pipeline_agents):
+                    role = entry["role"]
+                    if role == "reviewer":
+                        if iteration == 1 and existing_review and follow_up:
+                            result = existing_review
+                            events.put(("stage_done", role, result, iteration,
+                                        entry["id"]))
+                        else:
+                            result = self._run_stage(
+                                role, agent,
+                                self._reviewer_messages(
+                                    task, last_review, last_feedback, iteration),
+                                events, stop_flag, iteration=iteration,
+                                keep_alive=0, agent_id=entry["id"],
+                            )
+                        if result is None:
                             return
-                        self.client.unload_model(self.models["reviewer"])
-                    results["reviewer"].append(review)
-                    last_review = review
-                else:
-                    review = "(Reviewer pasif)"
-                    results["reviewer"].append(review)
+                        last_review = result
+                    elif role == "developer":
+                        result = self._run_stage(
+                            role, agent,
+                            self._developer_messages(
+                                task, last_review, last_feedback,
+                                previous_code=(last_code if
+                                    (iteration > 1 or follow_up or position > 0)
+                                    else ""),
+                                follow_up=(follow_up if iteration == 1 else ""),
+                            ), events, stop_flag, iteration=iteration,
+                            agent_id=entry["id"],
+                        )
+                        if result is None:
+                            return
+                        last_code = result
+                    else:
+                        result = self._run_stage(
+                            role, agent,
+                            self._tester_messages(task, last_review, last_code),
+                            events, stop_flag, iteration=iteration,
+                            agent_id=entry["id"],
+                        )
+                        if result is None:
+                            return
+                        verdict = self._parse_verdict(result)
+                        results["verdicts"].append(verdict)
+                        events.put(("verdict", iteration, verdict))
+                        last_feedback = result
+                    results[role].append(result)
 
-                # ===== Developer =====
-                if "developer" not in self.enabled:
+                if not tester_on or verdict == "PASS":
                     break
-
-                d_msgs = self._developer_messages(
-                    task, review, last_feedback,
-                    previous_code=(last_code if (iteration > 1 or follow_up)
-                                   else ""),
-                    follow_up=(follow_up if iteration == 1 else ""),
-                )
-                code = self._run_stage(
-                    "developer", self.developer, d_msgs,
-                    events, stop_flag, iteration=iteration,
-                )
-                if code is None:
-                    return
-                results["developer"].append(code)
-                last_code = code
-
-                # ===== Tester =====
-                if "tester" not in self.enabled:
-                    break
-
-                t_msgs = self._tester_messages(task, review, code)
-                tester = self._run_stage(
-                    "tester", self.tester, t_msgs,
-                    events, stop_flag, iteration=iteration,
-                )
-                if tester is None:
-                    return
-                results["tester"].append(tester)
-                verdict = self._parse_verdict(tester)
-                results["verdicts"].append(verdict)
-                events.put(("verdict", iteration, verdict))
-
-                if verdict == "PASS":
-                    break
-                last_feedback = tester
 
             events.put(("all_done", results))
         except OllamaError as exc:
@@ -148,15 +156,16 @@ class MultiAgentRunner:
         except Exception as exc:
             events.put(("error", f"{type(exc).__name__}: {exc}"))
         finally:
-            for name in self.enabled:
-                self.client.unload_model(self.models[name])
+            for _, agent in self.pipeline_agents:
+                self.client.unload_model(agent.model)
 
     # --- stage runner -----------------------------------------------
     def _run_stage(self, stage: str, agent, messages: list[dict],
                    events: Queue, stop_flag: threading.Event,
                    iteration: int = 0,
-                   keep_alive: int | None = None) -> str | None:
-        events.put(("stage_start", stage, agent.model, iteration))
+                   keep_alive: int | None = None,
+                   agent_id: str = "") -> str | None:
+        events.put(("stage_start", stage, agent.model, iteration, agent_id))
         buf: list[str] = []
         try:
             for kind, chunk in self.client.chat_stream(
@@ -176,7 +185,7 @@ class MultiAgentRunner:
         except OllamaError:
             raise
         text = "".join(buf)
-        events.put(("stage_done", stage, text, iteration))
+        events.put(("stage_done", stage, text, iteration, agent_id))
         return text
 
     # --- prompts -----------------------------------------------------

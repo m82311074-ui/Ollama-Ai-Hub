@@ -26,6 +26,17 @@ gibi kelimeler artık serbestçe yazılabilir.
 | `/h`  | Komut listesini göster |
 | `//`  | Satır başındaki literal `/` kaçışı |
 
+## Multi-Agent kısayolları
+
+Görev yazarken harfler normal metin olarak eklenir. Ayar kısayolları Ctrl ile
+kullanılır: `Ctrl+A` otomatik yazma, `Ctrl+T` düşünme görünümü, `Ctrl+O` hedef
+klasör. Sonuç ekranında `Ctrl+W` dosyaları yazar, `Ctrl+Shift+W` üzerine yazar,
+`Ctrl+G` raporu kaydeder. Dashboard ajan sekmesinde model seçmek için
+`Ctrl+M` (terminal destekliyorsa) veya `Ctrl+P` kullanılır.
+
+Developer çıktısında dosya başlıkları algılanamazsa yanıt kaybolmaz; tam metin
+hedef klasöre `yanit.md` adıyla kaydedilir.
+
 ## Çalıştırma
 
 ```bash

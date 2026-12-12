@@ -1,0 +1,228 @@
+════════════════════════════════════════════════════════════════════
+ANA GÖREV:
+BANA HTML DEN MARİO YAPIN VE YAPABİLECEĞİNİZİN EN İYİSİNİ YAPIN
+
+Aktif ajanlar: reviewer, developer, tester
+════════════════════════════════════════════════════════════════════
+
+─── REVIEWER ───
+Görev Analizi:
+
+Görev, HTML dilinde Mario karakterini oluşturmak istediğinizi belirtmektedir. Bu görevin temel amacı, HTML bilgisini ve basit CSS kullanarak görsel bir karakter oluşturmak olacaktır.
+
+Gereksinimler:
+1. HTML dilinin temel bilgilerine sahip olmalı.
+2. Basit CSS bilgisi gerektiği yönünden, temel CSS özelliklerine sahip olmalı.
+
+Olası Tuzaklar:
+1. HTML ve CSS'i yanlış bir şekilde kullanma, yani kodlar doğru bir şekilde işlenmesini zorlayabilir.
+2. Görsel açıdan, karakterin doğru bir şekilde oluşturulması zor olabilir. Örneğin, Mario'nun gözlüğü, elleri, ayakları gibi ayrı ayrı oluşturulması gerekmektedir.
+
+En İyi Yeterli Yaklaşım:
+1. HTML'yi kullanarak Mario'nun temel yapılarını oluşturun (örn: gövde, baş, gözlük, el, ayak).
+2. CSS'yi kullanarak her bir bölümün rengini ve şeklini belirleyin.
+3. Görsel açıdan, Mario'nun tüm parçalarının doğru bir şekilde yer almasını sağlayın.
+
+Öneri Listesi:
+
+1. HTML dosyanızda Mario'nun tüm parçalarını içeren bir div oluşturun (örn: <div id="mario"></div>).
+2. Mario'nun gövdesini içeren bir div oluşturun ve CSS ile ona rengi ve şekli verin (örn: <div id="mario-body"></div>).
+3. Gövde içinde Mario'nun başını içeren bir div oluşturun ve CSS ile ona rengi ve şekli verin (örn: <div id="mario-head"></div>).
+4. Gövde içinde Mario'nun gözlüğünü içeren iki ayrı div oluşturun ve CSS ile ona rengi ve şekli verin (örn: <div id="mario-eye"></div>).
+5. Gövde içinde Mario'nun elini içeren iki ayrı div oluşturun ve CSS ile ona rengi ve şekli verin (örn: <div id="mario-arm"></div>).
+6. Gövde içinde Mario'nun ayaklarını içeren iki ayrı div oluşturun ve CSS ile ona rengi ve şekli verin (örn: <div id="mario-leg"></div>).
+7. CSS dosyanızda, her bir Mario parçasının rengini ve şekli belirleyin. Örneğin: #mario-body {background-color: red; height: 100px; width: 50px;} gibi.
+8. HTML dosyanızda ve CSS dosyanızda, her bir Mario parçasının doğru bir şekilde yer almasını sağlamak için CSS'yi kullanarak görsel düzenlemeleri yapın.
+
+Yanıtlar:
+
+Görevin temel amacı, HTML ve CSS'i kullanarak görsel bir Mario karakteri oluşturmak. Bu görevi gerçekleştirebilmek için, HTML'yi kullanarak karakterin parçalarını oluşturmanız ve CSS'yi kullanarak her bir parçayı rengi ve şekli belirlemesi gerekmektedir. Görsel açıdan, Mario'nun tüm parçalarının doğru bir şekilde yer almasını sağlamanız gerekmektedir. Yanıtlar, her bir Mario parçasının rengini ve şekli belirleyerek ve görsel düzenlemeleri yaparak, Mario'nun tüm parçalarının doğru bir şekilde yer almasını sağlamaktadır.
+
+─── DEVELOPER (İterasyon 1) ───
+### mario.html
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mario Karakteri</title>
+    <link rel="stylesheet" href="mario.css">
+</head>
+<body>
+    <div class="mario-container">
+        <div class="mario">
+            <!-- Baş -->
+            <div class="mario-head">
+                <!-- Gözler -->
+                <div class="mario-eye left"></div>
+                <div class="mario-eye right"></div>
+                <!-- Gözlük -->
+                <div class="mario-glasses">
+                    <div class="glasses-left"></div>
+                    <div class="glasses-right"></div>
+                </div>
+            </div>
+            
+            <!-- Gövde -->
+            <div class="mario-body">
+                <!-- El -->
+                <div class="mario-arm left"></div>
+                <div class="mario-arm right"></div>
+            </div>
+            
+            <!-- Ayak -->
+            <div class="mario-legs">
+                <div class="mario-leg left"></div>
+                <div class="mario-leg right"></div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+```
+
+### mario.css
+```css
+body {
+    margin: 0;
+    padding: 0;
+    background-color: #87CEEB;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+.mario-container {
+    position: relative;
+    width: 200px;
+    height: 300px;
+}
+
+.mario {
+    position: relative;
+    width: 100px;
+    height: 150px;
+    margin: 0 auto;
+}
+
+/* Baş */
+.mario-head {
+    position: absolute;
+    top: 0;
+    left: 25px;
+    width: 50px;
+    height: 50px;
+    background-color: #FFD700;
+    border-radius: 50% 50% 0 0;
+}
+
+/* Gözler */
+.mario-eye {
+    position: absolute;
+    top: 15px;
+    width: 8px;
+    height: 8px;
+    background-color: #000;
+    border-radius: 50%;
+}
+
+.mario-eye.left {
+    left: 12px;
+}
+
+.mario-eye.right {
+    right: 12px;
+}
+
+/* Gözlük */
+.mario-glasses {
+    position: absolute;
+    top: 20px;
+    left: 5px;
+    width: 40px;
+    height: 15px;
+}
+
+.glasses-left, .glasses-right {
+    position: absolute;
+    top: 0;
+    width: 15px;
+    height: 15px;
+    border: 3px solid #000;
+    border-radius: 50%;
+}
+
+.glasses-left {
+    left: 0;
+}
+
+.glasses-right {
+    right: 0;
+}
+
+/* Gövde */
+.mario-body {
+    position: absolute;
+    top: 45px;
+    left: 15px;
+    width: 70px;
+    height: 60px;
+    background-color: #FF0000;
+    border-radius: 20px 20px 0 0;
+}
+
+/* El */
+.mario-arm {
+    position: absolute;
+    top: 50px;
+    width: 15px;
+    height: 30px;
+    background-color: #FFD700;
+    border-radius: 10px;
+}
+
+.mario-arm.left {
+    left: 5px;
+    transform: rotate(-20deg);
+}
+
+.mario-arm.right {
+    right: 5px;
+    transform: rotate(20deg);
+}
+
+/* Ayak */
+.mario-legs {
+    position: absolute;
+    top: 105px;
+    left: 15px;
+    width: 70px;
+    height: 30px;
+}
+
+.mario-leg {
+    position: absolute;
+    bottom: 0;
+    width: 20px;
+    height: 30px;
+    background-color: #0000FF;
+    border-radius: 0 0 10px 10px;
+}
+
+.mario-leg.left {
+    left: 0;
+}
+
+.mario-leg.right {
+    right: 0;
+}
+```
+
+─── TESTER (İterasyon 1)  [VERDICT: PASS] ───
+VERDICT: PASS
+
+Develovert, Mario karakterini HTML ve CSS kullanarak başarıyla oluşturdu. Karakter tüm parçaları, renk ve şekliyle verildi ve CSS'de görsel düzenlemeler yaptılar. Görev birincil hedefini doğru bir şekilde gerçekleştirdi.
+
+İyileştirme için öneriler, CSS'de parça başlıkları ve stilistik unsurlarla daha ayrıntılı bir Mario tasarımı yaparak. Bu, daha gerçekçi görünüm ve daha gelişmiş bir kullanıcı deneyimi sağlayabilir. Örneğin, Mario'nun gülümsemesini veya yüz ifadelerini dahil edebilirler. Bu, karakterin daha canlı ve çekici olmasını sağlayacaktır. Ancak, mevcut tasarım temel görev gereksinimini sağlamaktadır.

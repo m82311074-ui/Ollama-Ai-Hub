@@ -8,7 +8,7 @@ from core.model_manager import human_size, human_time
 from ui.common import (
     safe_addstr, draw_header, draw_footer, wrap_text,
     key_eq, key_in, ENTER_KEYS, ESCAPE_KEYS,
-    C_OK, C_WARN, C_ERR, C_ACCENT, C_DIM,
+    C_OK, C_WARN, C_ERR, C_ACCENT, C_DIM, is_ctrl_key,
 )
 
 AGENT_LABELS = {
@@ -33,6 +33,8 @@ class DashboardScreen:
         self.picker_idx = 0
         self.picker_models: list[str] = []
         self.picker_target: str | None = None
+        self.add_picker_open = False
+        self.delete_target: str | None = None
 
     def on_enter(self) -> None:
         self.models = self.app.model_manager.refresh()
@@ -44,8 +46,25 @@ class DashboardScreen:
         draw_header(win, "◉  Dashboard", "Tab: geç   r: yenile   Esc: geri")
         self._draw_tabs(win, 1, w)
 
+        if self.delete_target:
+            target = next((item for item in self.app.config.pipeline()
+                           if item["id"] == self.delete_target), None)
+            if target:
+                label = AGENT_LABELS[target["role"]]
+                safe_addstr(win, 4, 2,
+                            f"{label} ({target['id']}) silinsin mi?",
+                            curses.color_pair(C_WARN) | curses.A_BOLD)
+                draw_footer(win, "Enter sil   Esc iptal")
+            return
         if self.picker_open:
             self._draw_picker(win, h, w)
+            return
+        if self.add_picker_open:
+            safe_addstr(win, 3, 2, "Eklenecek ajan türünü seçin:",
+                        curses.color_pair(C_OK) | curses.A_BOLD)
+            safe_addstr(win, 5, 4, "r  Reviewer    d  Developer    t  Tester",
+                        curses.color_pair(C_DIM))
+            draw_footer(win, "r/d/t seç   Esc iptal")
             return
 
         if self.tab == self.TAB_MODELS:
@@ -125,16 +144,26 @@ class DashboardScreen:
     def _draw_agents(self, win, h: int, w: int) -> None:
         top = 3
         safe_addstr(win, top, 2,
-                    "Ajan Atamaları — Space: aktif/pasif   m: model seç   "
-                    "Dashboard'da kalıcı",
+                    "Pipeline — u/d: sırala   Space: aktif/pasif   Ctrl+M/P: model",
                     curses.color_pair(C_DIM) | curses.A_DIM)
 
-        for i, name in enumerate(self.AGENTS):
-            cfg = self.app.config.get(name)
+        agents = self.app.config.pipeline()
+        if agents:
+            self.idx %= len(agents)
+        else:
+            safe_addstr(win, top + 2, 4, "Ajan yok — A ile Reviewer/Developer/Tester ekle.",
+                        curses.color_pair(C_WARN))
+        visible = max(1, (h - top - 5) // 2)
+        first = min(max(0, self.idx - visible + 1),
+                    max(0, len(agents) - visible))
+        for i, entry in enumerate(agents[first:first + visible], first):
+            name = entry["id"]
+            role = entry["role"]
+            cfg = entry
             enabled = cfg.get("enabled", False)
             model = cfg.get("model", "") or "(atanmamış)"
             selected = i == self.idx
-            y = top + 2 + i * 2
+            y = top + 2 + (i - first) * 2
             if y + 1 >= h - 2:
                 break
             if selected:
@@ -150,7 +179,11 @@ class DashboardScreen:
                          else curses.color_pair(C_DIM)
             safe_addstr(win, y, 2, marker, attr)
             safe_addstr(win, y, 5, check, check_attr)
-            safe_addstr(win, y, 9, f"{AGENT_LABELS[name]:<10}", attr)
+            label = AGENT_LABELS[role]
+            number = (str(int(name.rsplit("-", 1)[-1]) + 1)
+                      if "-" in name and name.rsplit("-", 1)[-1].isdigit()
+                      else "1")
+            safe_addstr(win, y, 9, f"{label} #{number:<7}", attr)
             safe_addstr(win, y, 22, "→", attr)
             safe_addstr(win, y, 24, model[: w - 26], attr)
             if not enabled:
@@ -162,7 +195,7 @@ class DashboardScreen:
         enabled_agents = self.app.config.enabled_agents()
         enabled_count = len(enabled_agents)
         footer = (f"Aktif: {enabled_count} ajan   "
-                  "Space toggle   m model   Tab geç   Esc geri")
+                  "A ekle   X sil   u/d sırala   Space aç/kapat   Ctrl+M/P model")
         draw_footer(win, footer)
         if enabled_count == 0:
             safe_addstr(win, h - 3, 2,
@@ -170,11 +203,13 @@ class DashboardScreen:
                         curses.color_pair(C_WARN) | curses.A_BOLD)
         elif not self.models:
             safe_addstr(win, h - 3, 2,
-                        "⚠ Model listesi boş — m tuşu picker açamaz.",
+                        "⚠ Model listesi boş — model seçici açılamaz.",
                         curses.color_pair(C_WARN) | curses.A_DIM)
 
     def _draw_picker(self, win, h: int, w: int) -> None:
-        target_label = AGENT_LABELS.get(self.picker_target or "", "?")
+        target = next((item for item in self.app.config.pipeline()
+                       if item["id"] == self.picker_target), None)
+        target_label = AGENT_LABELS.get(target["role"], "?") if target else "?"
         safe_addstr(win, 2, 2, f"◈ {target_label} için model seç:",
                     curses.color_pair(C_OK) | curses.A_BOLD)
         for i, name in enumerate(self.picker_models):
@@ -198,6 +233,12 @@ class DashboardScreen:
     def handle_key(self, key) -> None:
         from ui.main_window import MenuScreen
 
+        if self.add_picker_open:
+            self._handle_add_picker(key)
+            return
+        if self.delete_target:
+            self._handle_delete_confirmation(key)
+            return
         if self.picker_open:
             self._handle_picker_keys(key)
             return
@@ -232,16 +273,31 @@ class DashboardScreen:
                 self.idx = (self.idx + 1) % len(self.models)
 
     def _handle_agents_keys(self, key) -> None:
+        agents = self.app.config.pipeline()
+        if not agents:
+            self.idx = 0
+            if key_eq(key, "a"):
+                self.add_picker_open = True
+            return
+        self.idx %= len(agents)
         if key_in(key, (curses.KEY_UP, "k")):
-            self.idx = (self.idx - 1) % len(self.AGENTS)
+            self.idx = (self.idx - 1) % len(agents)
         elif key_in(key, (curses.KEY_DOWN, "j")):
-            self.idx = (self.idx + 1) % len(self.AGENTS)
+            self.idx = (self.idx + 1) % len(agents)
         elif key_eq(key, " "):
-            name = self.AGENTS[self.idx]
-            cfg = self.app.config.get(name)
-            self.app.config.set(name, enabled=not cfg.get("enabled", False))
-        elif key_eq(key, "m"):
+            entry = agents[self.idx]
+            self.app.config.set_pipeline_agent(
+                entry["id"], enabled=not entry.get("enabled", False))
+        elif is_ctrl_key(key, "m") or is_ctrl_key(key, "p"):
             self._open_picker()
+        elif key_eq(key, "a"):
+            self.add_picker_open = True
+        elif key_eq(key, "x"):
+            self.delete_target = agents[self.idx]["id"]
+        elif key_eq(key, "[") or key_eq(key, "u"):
+            self.idx = self.app.config.move_agent(self.idx, -1)
+        elif key_eq(key, "]") or key_eq(key, "d"):
+            self.idx = self.app.config.move_agent(self.idx, 1)
 
     def _open_picker(self) -> None:
         try:
@@ -251,10 +307,13 @@ class DashboardScreen:
             names = []
         if not names:
             return
-        name = self.AGENTS[self.idx]
-        current = self.app.config.get(name).get("model", "")
+        agents = self.app.config.pipeline()
+        if not agents:
+            return
+        entry = agents[self.idx]
+        current = entry.get("model", "")
         self.picker_models = names
-        self.picker_target = name
+        self.picker_target = entry["id"]
         try:
             self.picker_idx = names.index(current)
         except ValueError:
@@ -272,8 +331,34 @@ class DashboardScreen:
         elif key_in(key, ENTER_KEYS):
             chosen = self.picker_models[self.picker_idx]
             if self.picker_target:
-                self.app.config.set(self.picker_target, model=chosen)
+                self.app.config.set_pipeline_agent(self.picker_target,
+                                                   model=chosen)
             self.picker_open = False
+
+    def _handle_add_picker(self, key) -> None:
+        if key_in(key, ESCAPE_KEYS):
+            self.add_picker_open = False
+            return
+        for shortcut, role in (("r", "reviewer"), ("d", "developer"),
+                               ("t", "tester")):
+            if key_eq(key, shortcut):
+                added = self.app.config.add_agent(role)
+                self.idx = next(i for i, item in enumerate(
+                    self.app.config.pipeline()) if item["id"] == added["id"])
+                self.add_picker_open = False
+                return
+
+    def _handle_delete_confirmation(self, key) -> None:
+        if key_in(key, ESCAPE_KEYS):
+            self.delete_target = None
+            return
+        if key_in(key, ENTER_KEYS):
+            target = self.delete_target
+            if target:
+                self.app.config.remove_agent(target)
+                agents = self.app.config.pipeline()
+                self.idx = min(self.idx, max(0, len(agents) - 1))
+            self.delete_target = None
 
     def on_event(self, event) -> None:
         pass

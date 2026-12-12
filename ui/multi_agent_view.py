@@ -8,14 +8,14 @@ import threading
 from pathlib import Path
 
 from core.file_writer import (
-    extract_files, write_files, guess_output_root,
+    FileSpec, extract_files, write_files, guess_output_root,
 )
 from core.model_manager import ModelManager
 from core.multi_agent import MultiAgentRunner
 from ui.common import (
     MultiLineEditor, safe_addstr, draw_header, draw_footer, draw_divider,
     wrap_text, key_eq, key_in, ENTER_KEYS, ESCAPE_KEYS, ALT_ENTER,
-    ram_status_text,
+    ram_status_text, is_ctrl_key,
     C_OK, C_WARN, C_ERR, C_ACCENT, C_DIM, C_USER,
 )
 
@@ -71,14 +71,18 @@ class MultiAgentScreen:
         self.agent_enabled: dict[str, bool] = {}
         self.reviewer_outputs: list[str] = []
         self.reviewer_thinking: list[str] = []
+        self.reviewer_ids: list[str] = []
         self.developer_outputs: list[str] = []
         self.developer_thinking: list[str] = []
+        self.developer_ids: list[str] = []
         self.tester_outputs: list[str] = []
         self.tester_thinking: list[str] = []
+        self.tester_ids: list[str] = []
         self.verdicts: list[tuple[int, str]] = []
         self.status: dict[str, str] = {s: "bekliyor" for s in STAGE_ORDER}
 
         self.current_stage: str = ""
+        self.current_agent_id: str = ""
         self.current_iteration: int = 0
         self.current_buffer: list[str] = []
         self.current_thinking_buf: list[str] = []
@@ -105,9 +109,12 @@ class MultiAgentScreen:
         mgr: ModelManager = self.app.model_manager
         if not mgr.models:
             mgr.refresh()
+        pipeline = self.app.config.pipeline()
+        active_roles = {item["role"] for item in pipeline
+                        if item.get("enabled")}
         for stage in STAGE_ORDER:
             cfg = self.app.config.get(stage)
-            self.agent_enabled[stage] = bool(cfg.get("enabled", False))
+            self.agent_enabled[stage] = stage in active_roles
             model = cfg.get("model", "")
             if model and mgr.is_available(model):
                 self.resolved[stage] = model
@@ -120,6 +127,7 @@ class MultiAgentScreen:
         kind = event[0]
         if kind == "stage_start":
             name, model, iteration = event[1], event[2], event[3]
+            self.current_agent_id = event[4] if len(event) > 4 else name
             self.current_stage = name
             self.current_iteration = iteration
             self.current_buffer = []
@@ -137,25 +145,20 @@ class MultiAgentScreen:
             self.current_buffer.append(event[2])
         elif kind == "stage_done":
             name, text, iteration = event[1], event[2], event[3]
+            agent_id = event[4] if len(event) > 4 else self.current_agent_id
             thinking = "".join(self.current_thinking_buf)
             if name == "reviewer":
-                while len(self.reviewer_outputs) < iteration:
-                    self.reviewer_outputs.append("")
-                    self.reviewer_thinking.append("")
-                self.reviewer_outputs[iteration - 1] = text
-                self.reviewer_thinking[iteration - 1] = thinking
+                self.reviewer_outputs.append(text)
+                self.reviewer_thinking.append(thinking)
+                self.reviewer_ids.append(agent_id)
             elif name == "developer":
-                while len(self.developer_outputs) < iteration:
-                    self.developer_outputs.append("")
-                    self.developer_thinking.append("")
-                self.developer_outputs[iteration - 1] = text
-                self.developer_thinking[iteration - 1] = thinking
+                self.developer_outputs.append(text)
+                self.developer_thinking.append(thinking)
+                self.developer_ids.append(agent_id)
             elif name == "tester":
-                while len(self.tester_outputs) < iteration:
-                    self.tester_outputs.append("")
-                    self.tester_thinking.append("")
-                self.tester_outputs[iteration - 1] = text
-                self.tester_thinking[iteration - 1] = thinking
+                self.tester_outputs.append(text)
+                self.tester_thinking.append(thinking)
+                self.tester_ids.append(agent_id)
             self.status[name] = "tamam"
             self.current_buffer = []
             self.current_thinking_buf = []
@@ -202,16 +205,16 @@ class MultiAgentScreen:
             return
         last_code = self.developer_outputs[-1]
         files = extract_files(last_code)
+        format_note = ""
         if not files:
-            self.write_error = (
-                "Developer çıktısında '### path' formatı bulunamadı. "
-                "Model format hatası yapmış olabilir."
-            )
-            return
+            files = [FileSpec("yanit.md", last_code)]
+            format_note = "Dosya biçimi algılanmadı; tam yanıt yanit.md olarak kaydedildi."
         root = self._effective_output_dir()
         result = write_files(files, root, overwrite=force)
         self.written_root = str(root)
         lines = []
+        if format_note:
+            lines.append(format_note)
         if result.written:
             lines.append(f"✓ {len(result.written)} dosya yazıldı: {root}")
             for rel, size in result.written:
@@ -240,7 +243,9 @@ class MultiAgentScreen:
     # --- report -------------------------------------------------------
     def _build_full_report(self) -> str:
         bar = "═" * 68
-        active = [s for s in STAGE_ORDER if self.agent_enabled.get(s)]
+        active = [f"{item['role']} ({item['id']})"
+                  for item in self.app.config.pipeline()
+                  if item.get("enabled")]
         parts = [bar, f"ANA GÖREV:\n{self.task}"]
         if self.last_follow_up:
             parts.append(f"\nEK GÖREV (son):\n{self.last_follow_up}")
@@ -257,6 +262,8 @@ class MultiAgentScreen:
                 header = ("─── REVIEWER (İterasyon {}) ───".format(i)
                           if len(self.reviewer_outputs) > 1
                           else "─── REVIEWER ───")
+                if i - 1 < len(self.reviewer_ids) and self.reviewer_ids[i - 1]:
+                    header = header[:-4] + f" · {self.reviewer_ids[i - 1]} ───"
                 parts.append(header)
                 if self.show_thinking and i - 1 < len(self.reviewer_thinking):
                     th = self.reviewer_thinking[i - 1]
@@ -271,7 +278,9 @@ class MultiAgentScreen:
 
         # Developer
         for i, code in enumerate(self.developer_outputs, 1):
-            parts.append(f"─── DEVELOPER (İterasyon {i}) ───")
+            agent_id = self.developer_ids[i - 1] \
+                if i - 1 < len(self.developer_ids) else ""
+            parts.append(f"─── DEVELOPER (İterasyon {i}) {agent_id} ───")
             if self.show_thinking and i - 1 < len(self.developer_thinking):
                 th = self.developer_thinking[i - 1]
                 if th:
@@ -284,7 +293,9 @@ class MultiAgentScreen:
             verdict = ""
             if i - 1 < len(self.verdicts):
                 verdict = f"  [VERDICT: {self.verdicts[i-1][1]}]"
-            parts.append(f"─── TESTER (İterasyon {i}){verdict} ───")
+            agent_id = self.tester_ids[i - 1] \
+                if i - 1 < len(self.tester_ids) else ""
+            parts.append(f"─── TESTER (İterasyon {i}) {agent_id}{verdict} ───")
             if self.show_thinking and i - 1 < len(self.tester_thinking):
                 th = self.tester_thinking[i - 1]
                 if th:
@@ -404,14 +415,14 @@ class MultiAgentScreen:
             think_state = "🧠" if self.show_thinking else "·"
             draw_footer(win,
                         f"iter={self.max_iterations}   {auto}   {think_state}   "
-                        "Enter ek görev   t düşünme   w yaz   o hedef   "
-                        "a auto   s kaydet   Esc geri",
+                        "Enter ek görev   Ctrl+T düşünme   Ctrl+W yaz   Ctrl+O hedef   "
+                        "Ctrl+Shift+A auto   Ctrl+G kaydet   Esc geri",
                         right_text=ram_status_text(w))
         else:
             think_state = "🧠" if self.show_thinking else "·"
             draw_footer(win,
                         f"Yanıt akıyor...   {think_state}   "
-                        "1/2/3/4 sekme   t düşünme   Esc iptal",
+                        "1/2/3/4 sekme   Ctrl+T düşünme   Esc iptal",
                         right_text=ram_status_text(w))
 
     def _draw_tabs(self, win, y: int, w: int) -> None:
@@ -450,56 +461,57 @@ class MultiAgentScreen:
         self.editor.draw(win, 3, 2, w - 4, height=in_height, active=True)
         y = 3 + in_height + 1
 
-        safe_addstr(win, y, 2, "Aktif ajanlar (Dashboard'dan değiştirilir):",
+        safe_addstr(win, y, 2, "Çalışma sırası (Dashboard'dan değiştirilir):",
                     curses.A_BOLD)
-        for i, stage in enumerate(STAGE_ORDER):
-            enabled = self.agent_enabled.get(stage, False)
-            model = self.resolved.get(stage, "?")
+        active_pipeline = [item for item in self.app.config.pipeline()
+                           if item.get("enabled")]
+        max_show = min(4, len(active_pipeline), max(1, h - y - 12))
+        for i, item in enumerate(active_pipeline[:max_show]):
+            stage = item["role"]
+            model = item.get("model") or "?"
             available = self.app.model_manager.is_available(model)
-            if enabled:
-                icon = "✓" if available else "⚠"
-                color = C_OK if available else C_WARN
-                suffix = ""
-            else:
-                icon = "○"
-                color = C_DIM
-                suffix = "  (pasif)"
+            icon = "✓" if available else "⚠"
+            color = C_OK if available else C_WARN
             safe_addstr(win, y + 1 + i, 4,
-                        f"[{icon}] {STAGE_LABEL[stage]}: {model}{suffix}",
+                        f"{i + 1}. [{icon}] {STAGE_LABEL[stage]} "
+                        f"({item['id']}): {model}",
                         curses.color_pair(color))
+        if len(active_pipeline) > max_show:
+            safe_addstr(win, y + 1 + max_show, 4,
+                        f"… ve {len(active_pipeline) - max_show} ajan daha",
+                        curses.color_pair(C_DIM))
 
-        if not self.agent_enabled.get("reviewer"):
-            safe_addstr(win, y + 4, 4,
-                        "⚠ Reviewer pasif → iterasyon devre dışı (tek pass)",
-                        curses.color_pair(C_WARN) | curses.A_DIM)
-
+        info_y = y + 2 + max_show + (1 if len(active_pipeline) > max_show else 0)
         out_dir = self._effective_output_dir()
         out_str = str(out_dir)
         if len(out_str) > w - 24:
             out_str = "…" + out_str[-(w - 26):]
         tag = "(manuel)" if self.manual_output.strip() else "(otomatik)"
-        safe_addstr(win, y + 6, 2,
-                    f"Çıktı klasörü: {out_str}  {tag}   (o: değiştir)",
+        safe_addstr(win, info_y, 2,
+                    f"Çıktı klasörü: {out_str}  {tag}   (Ctrl+O: değiştir)",
                     curses.color_pair(C_DIM))
 
         auto = "AÇIK" if self.auto_write else "KAPALI"
         think_state = "AÇIK" if self.show_thinking else "KAPALI"
-        safe_addstr(win, y + 7, 2,
+        safe_addstr(win, info_y + 1, 2,
                     f"Otomatik yazma: {auto}   Düşünme: {think_state}   "
-                    "(a / t: toggle)",
+                    "(Ctrl+A / Ctrl+T: toggle)",
                     curses.color_pair(C_DIM))
 
-        iter_label = self.max_iterations if self.agent_enabled.get("reviewer") \
+        has_reviewer = any(item["role"] == "reviewer"
+                           for item in active_pipeline)
+        iter_label = self.max_iterations if has_reviewer \
                      else 1
-        safe_addstr(win, y + 8, 2,
+        safe_addstr(win, info_y + 2, 2,
                     f"İterasyon: {iter_label}  (+/-)   "
                     "(Reviewer her iterasyonda çalışır)",
                     curses.color_pair(C_DIM))
 
-        enabled_count = sum(1 for s in STAGE_ORDER if self.agent_enabled.get(s))
+        enabled_count = len(active_pipeline)
         draw_footer(win,
                     f"{enabled_count} ajan aktif   Enter başlat   "
-                    "t düşünme   o çıktı   a auto   +/- iter   Esc geri",
+                    "Ctrl+A/C/V seç-kopyala-yapıştır   Ctrl+T düşünme   "
+                    "Ctrl+O çıktı   Ctrl+Shift+A auto   +/- iter   Esc geri",
                     right_text=ram_status_text(w))
 
     def _tab_content(self, tab_key: str) -> str:
@@ -510,6 +522,7 @@ class MultiAgentScreen:
             return self._stage_content_with_thinking(
                 self.reviewer_outputs,
                 self.reviewer_thinking,
+                self.reviewer_ids,
                 self.current_stage == "reviewer",
             )
         if tab_key == "developer":
@@ -519,6 +532,7 @@ class MultiAgentScreen:
             return self._stage_content_with_thinking(
                 self.developer_outputs,
                 self.developer_thinking,
+                self.developer_ids,
                 self.current_stage == "developer",
             )
         if tab_key == "tester":
@@ -533,17 +547,20 @@ class MultiAgentScreen:
                     th = self.tester_thinking[i - 1]
                     if th:
                         parts.append(f"💭 Düşünme (İterasyon {i}):\n{th}\n")
-                if len(self.tester_outputs) > 1:
-                    parts.append(f"─── İterasyon {i}{verdict} ───")
+                agent_id = self.tester_ids[i - 1] \
+                    if i - 1 < len(self.tester_ids) else ""
+                if len(self.tester_outputs) > 1 or agent_id:
+                    parts.append(f"─── İterasyon {i} · {agent_id}{verdict} ───")
                 parts.append(test)
-            if self.current_stage == "tester" and \
-               len(self.tester_outputs) < self.current_iteration:
+            if self.current_stage == "tester":
                 if self.show_thinking and self.current_thinking_buf:
                     parts.append(
                         f"💭 Düşünme (akan):\n{''.join(self.current_thinking_buf)}\n"
                     )
-                if len(self.tester_outputs) >= 1 or self.current_iteration > 1:
-                    parts.append(f"─── İterasyon {self.current_iteration} (akan) ───")
+                parts.append(
+                    f"─── {self.current_agent_id} · "
+                    f"İterasyon {self.current_iteration} (akan) ───"
+                )
                 parts.append("".join(self.current_buffer))
             return "\n\n".join(parts) if parts else "(henüz çıktı yok)"
         if tab_key == "full":
@@ -552,6 +569,7 @@ class MultiAgentScreen:
 
     def _stage_content_with_thinking(self, outputs: list[str],
                                      thinking_list: list[str],
+                                     agent_ids: list[str],
                                      streaming: bool) -> str:
         parts = []
         for i, code in enumerate(outputs, 1):
@@ -559,16 +577,19 @@ class MultiAgentScreen:
                 th = thinking_list[i - 1]
                 if th:
                     parts.append(f"💭 Düşünme (İterasyon {i}):\n{th}\n")
-            if len(outputs) > 1:
-                parts.append(f"─── İterasyon {i} ───")
+            agent_id = agent_ids[i - 1] if i - 1 < len(agent_ids) else ""
+            if len(outputs) > 1 or agent_id:
+                parts.append(f"─── İterasyon {i} · {agent_id} ───")
             parts.append(code)
-        if streaming and len(outputs) < self.current_iteration:
+        if streaming:
             if self.show_thinking and self.current_thinking_buf:
                 parts.append(
                     f"💭 Düşünme (akan):\n{''.join(self.current_thinking_buf)}\n"
                 )
-            if len(outputs) >= 1 or self.current_iteration > 1:
-                parts.append(f"─── İterasyon {self.current_iteration} (akan) ───")
+            parts.append(
+                f"─── {self.current_agent_id} · "
+                f"İterasyon {self.current_iteration} (akan) ───"
+            )
             parts.append("".join(self.current_buffer))
         return "\n\n".join(parts) if parts else "(henüz çıktı yok)"
 
@@ -590,11 +611,11 @@ class MultiAgentScreen:
                     self.app.set_screen(MenuScreen(self.app))
             elif key_in(key, ENTER_KEYS):
                 self._start()
-            elif key_eq(key, "o"):
+            elif is_ctrl_key(key, "o"):
                 self._open_output_path_editor()
-            elif key_eq(key, "a"):
+            elif is_ctrl_key(key, "a", shift=True):
                 self.auto_write = not self.auto_write
-            elif key_eq(key, "t"):
+            elif is_ctrl_key(key, "t"):
                 self.show_thinking = not self.show_thinking
             elif key_eq(key, "+") or key_eq(key, "="):
                 self.max_iterations = min(5, self.max_iterations + 1)
@@ -625,21 +646,21 @@ class MultiAgentScreen:
         elif self.phase == self.PHASE_DONE:
             if key_in(key, ENTER_KEYS):
                 self._submit_follow_up()
-            elif key_eq(key, "w") and self.editor.is_empty():
+            elif is_ctrl_key(key, "w") and self.editor.is_empty():
                 self._write_output(force=False)
-            elif key_eq(key, "W") and self.editor.is_empty():
+            elif is_ctrl_key(key, "w", shift=True) and self.editor.is_empty():
                 self._write_output(force=True)
-            elif key_eq(key, "o") and self.editor.is_empty():
+            elif is_ctrl_key(key, "o") and self.editor.is_empty():
                 self._open_output_path_editor()
-            elif key_eq(key, "a") and self.editor.is_empty():
+            elif is_ctrl_key(key, "a", shift=True) and self.editor.is_empty():
                 self.auto_write = not self.auto_write
-            elif key_eq(key, "t") and self.editor.is_empty():
+            elif is_ctrl_key(key, "t") and self.editor.is_empty():
                 self.show_thinking = not self.show_thinking
             elif key_eq(key, "+") or key_eq(key, "="):
                 self.max_iterations = min(5, self.max_iterations + 1)
             elif key_eq(key, "-"):
                 self.max_iterations = max(1, self.max_iterations - 1)
-            elif key_eq(key, "s") and self.editor.is_empty():
+            elif is_ctrl_key(key, "g") and self.editor.is_empty():
                 self._auto_save_report()
             elif key_in(key, ("1", "2", "3", "4")) and self.editor.is_empty():
                 ch = key if isinstance(key, str) else chr(key)
@@ -650,7 +671,7 @@ class MultiAgentScreen:
             if key_in(key, ("1", "2", "3", "4")):
                 ch = key if isinstance(key, str) else chr(key)
                 self.active_tab = int(ch) - 1
-            elif key_eq(key, "t"):
+            elif is_ctrl_key(key, "t"):
                 self.show_thinking = not self.show_thinking
 
     def _open_output_path_editor(self) -> None:
@@ -677,8 +698,10 @@ class MultiAgentScreen:
         if not task:
             return
         self.on_enter()
-        enabled = [s for s in STAGE_ORDER if self.agent_enabled.get(s)]
-        if not enabled:
+        pipeline = [item for item in self.app.config.pipeline()
+                    if item.get("enabled")]
+        enabled = list(dict.fromkeys(item["role"] for item in pipeline))
+        if not pipeline:
             self.error = ("Hiç ajan aktif değil. Dashboard → 2: Ajanlar "
                           "sekmesinden en az birini açın.")
             return
@@ -703,6 +726,7 @@ class MultiAgentScreen:
             max_iterations=self.max_iterations,
             enabled_agents=enabled,
             enable_thinking=self.show_thinking,
+            pipeline=pipeline,
         )
         self.runner.start(task, self.app.events, self.stop_flag)
 
@@ -726,14 +750,18 @@ class MultiAgentScreen:
 
         self.reviewer_outputs = []
         self.reviewer_thinking = []
+        self.reviewer_ids = []
         self.developer_outputs = []
         self.developer_thinking = []
+        self.developer_ids = []
         self.tester_outputs = []
         self.tester_thinking = []
+        self.tester_ids = []
         self.verdicts = []
         self.status = {s: ("pasif" if not self.agent_enabled.get(s)
                            else "bekliyor") for s in STAGE_ORDER}
         self.current_stage = ""
+        self.current_agent_id = ""
         self.current_iteration = 0
         self.current_buffer = []
         self.current_thinking_buf = []
@@ -752,14 +780,18 @@ class MultiAgentScreen:
     def _reset_run_state(self) -> None:
         self.reviewer_outputs = []
         self.reviewer_thinking = []
+        self.reviewer_ids = []
         self.developer_outputs = []
         self.developer_thinking = []
+        self.developer_ids = []
         self.tester_outputs = []
         self.tester_thinking = []
+        self.tester_ids = []
         self.verdicts = []
         self.status = {s: ("pasif" if not self.agent_enabled.get(s)
                            else "bekliyor") for s in STAGE_ORDER}
         self.current_stage = ""
+        self.current_agent_id = ""
         self.current_iteration = 0
         self.current_buffer = []
         self.current_thinking_buf = []

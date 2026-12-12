@@ -1,0 +1,24 @@
+════════════════════════════════════════════════════════════════════
+ANA GÖREV:
+
+
+Aktif ajanlar: reviewer (reviewer), developer (developer), reviewer (reviewer-1), developer (developer-1), developer (developer-2), tester (tester), tester (tester-1)
+════════════════════════════════════════════════════════════════════
+
+─── REVIEWER · reviewer-1 ───
+(yok)
+
+─── DEVELOPER (İterasyon 1) developer ───
+(yok)
+
+─── DEVELOPER (İterasyon 2) developer-1 ───
+(yok)
+
+─── DEVELOPER (İterasyon 3) developer-2 ───
+(yok)
+
+─── TESTER (İterasyon 1) tester  [VERDICT: PASS] ───
+(yok)
+
+─── TESTER (İterasyon 2) tester-1  [VERDICT: PASS] ───
+(yok)

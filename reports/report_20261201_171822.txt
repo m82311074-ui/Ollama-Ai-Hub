@@ -1,0 +1,15 @@
+════════════════════════════════════════════════════════════════════
+ANA GÖREV:
+
+
+Aktif ajanlar: reviewer, developer, tester
+════════════════════════════════════════════════════════════════════
+
+─── REVIEWER ───
+(yok)
+
+─── DEVELOPER (İterasyon 1) ───
+(yok)
+
+─── TESTER (İterasyon 1)  [VERDICT: PASS] ───
+(yok)

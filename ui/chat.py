@@ -8,7 +8,7 @@ from pathlib import Path
 from ui.common import (
     MultiLineEditor, safe_addstr, draw_header, draw_footer, draw_divider,
     wrap_text, key_eq, key_in, ENTER_KEYS, ESCAPE_KEYS, ALT_ENTER,
-    ram_status_text,
+    ram_status_text, is_ctrl_key,
     C_USER, C_AGENT, C_ERR, C_OK, C_ACCENT, C_DIM, C_LINK, C_WARN,
 )
 
@@ -19,7 +19,7 @@ HELP_TEXT = """Komutlar (başında /):
   /klist              yüklü dosyaları listele
   /kclear             yüklü dosyaları temizle
   /c                  sohbeti temizle
-  /t                  düşünme sürecini aç/kapa
+  Ctrl+T              düşünme görünümünü aç/kapa
   /q                  ana menüye dön
   /h                  bu yardımı göster
 
@@ -148,7 +148,8 @@ class ChatScreen:
             hint = "Enter dosyayı yükle   Esc iptal"
         else:
             hint = ("Enter gönder   Ctrl+Enter satır   "
-                    "t düşünme   /h yardım")
+                    "Ctrl+A seç   Ctrl+C kopyala   Ctrl+V yapıştır   "
+                    "Ctrl+T düşünme   /h yardım")
         draw_footer(win, hint, right_text=ram)
 
     def _draw_picker(self, win, h, w) -> None:
@@ -240,7 +241,7 @@ class ChatScreen:
             self._submit_current()
             return
 
-        if key_eq(key, "t") and self.editor.is_empty():
+        if is_ctrl_key(key, "t"):
             self.show_thinking = not self.show_thinking
             return
 
@@ -254,6 +255,10 @@ class ChatScreen:
     def _submit_current(self) -> None:
         text = self.editor.text.strip()
         if not text:
+            return
+        is_command = text.startswith("/") and not text.startswith("//")
+        if not is_command and not self.model:
+            self.error = "Önce bir model seçin; prompt girişte kalıyor."
             return
         self.editor.clear()
         if text.startswith("//"):

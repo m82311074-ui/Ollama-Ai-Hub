@@ -1,0 +1,23 @@
+════════════════════════════════════════════════════════════════════
+ANA GÖREV:
+SELAM GENÇLER NASILSINIZ
+
+Aktif ajanlar: reviewer, developer, tester
+════════════════════════════════════════════════════════════════════
+
+─── REVIEWER ───
+Özür dilerim ama verdiğiniz görev çok genel ve belirsiz. "SELAM GENÇLER NASILSINIZ" sadece bir selamlama cümlesi ve bir soru içeriyor. Hangi yazılım geliştirme görevini analiz etmek istediğinizi belirtmediniz. 
+
+Örnek bir yazılım görevi verirseniz, daha detaylı bir analiz ve öneriler sunabilirim. Mesela bir web sitesi, mobil uygulama veya yazılım arayüzü geliştirmek gibi daha spesifik bir görevi verebilirim. 
+
+Hangi yazılım geliştirme görevini yapmak istediğinizi ve neye ihtiyacınız olduğunu belirtin, böylece daha yardımcı olabilirim.
+
+─── DEVELOPER (İterasyon 1) ───
+Özür dilerim, ancak "SELAM GENÇLER NASILSINIZ" sadece bir selamlama cümlesi ve bir soru içeriyor. Bu genel bir ifade olduğu için belirli bir yazılım geliştirme görevini analiz etmek mümkün değil. Hangi yazılım geliştirme görevini yapmak istediğinizi ve neye ihtiyacınız olduğunu belirtin, böylece daha yardımcı olabilirim.
+
+─── TESTER (İterasyon 1)  [VERDICT: PASS] ───
+Özür dilerim, ancak verdiğiniz görev çok genel ve belirsiz. "SELAM GENÇLER NASILSINIZ" sadece bir selamlama cümlesi ve bir soru içeriyor. Hangi yazılım geliştirme görevini analiz etmek istediğinizi belirtmediniz.
+
+Örnek bir yazılım geliştirme görevi verirseniz, daha detaylı bir analiz ve öneriler sunabilirim. Mesela bir web sitesi, mobil uygulama veya yazılım arayüzü geliştirmek gibi daha spesifik bir görevi verebilirim.
+
+Hangi yazılım geliştirme görevini yapmak istediğinizi ve neye ihtiyacınız olduğunu belirtin, böylece daha yardımcı olabilirim.

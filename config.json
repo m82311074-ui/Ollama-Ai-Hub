@@ -10,7 +10,51 @@
     },
     "tester": {
       "enabled": true,
-      "model": "phi4-mini:latest"
+      "model": "qwen3:4b"
     }
-  }
+  },
+  "pipeline": [
+    {
+      "id": "reviewer",
+      "role": "reviewer",
+      "enabled": true,
+      "model": "qwen2.5-coder:7b"
+    },
+    {
+      "id": "developer",
+      "role": "developer",
+      "enabled": true,
+      "model": "qwen3-coder:30b"
+    },
+    {
+      "id": "reviewer-1",
+      "role": "reviewer",
+      "enabled": true,
+      "model": "gpt-oss:20b"
+    },
+    {
+      "id": "developer-1",
+      "role": "developer",
+      "enabled": true,
+      "model": "gpt-oss:20b"
+    },
+    {
+      "id": "developer-2",
+      "role": "developer",
+      "enabled": true,
+      "model": "qwen3-coder:30b"
+    },
+    {
+      "id": "tester",
+      "role": "tester",
+      "enabled": true,
+      "model": "qwen3:4b"
+    },
+    {
+      "id": "tester-1",
+      "role": "tester",
+      "enabled": true,
+      "model": "qwen2.5-coder:7b"
+    }
+  ]
 }

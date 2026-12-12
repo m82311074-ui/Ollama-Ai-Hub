@@ -10,7 +10,7 @@ from core.model_manager import ModelManager
 from database.history import HistoryStore
 from ui.common import (
     init_colors, safe_addstr, draw_header, draw_footer,
-    key_eq, key_in, ENTER_KEYS, ALT_ENTER,
+    key_eq, key_in, ENTER_KEYS, ALT_ENTER, CTRL_M,
     C_OK, C_WARN, C_ERR, C_ACCENT, C_DIM,
 )
 
@@ -102,15 +102,21 @@ class App:
                     if 0x40 <= c <= 0x7E:  # CSI final byte
                         break
                 self.stdscr.timeout(60)
-                # kitty: ESC [ code ; modifier u
+                # Kitty keyboard protocol: ESC [ code ; modifier u.
                 if seq and seq[-1] == ord("u") and b";" in seq:
                     try:
                         body = seq[:-1].decode("ascii", errors="ignore")
                         code_s, mod_s = body.split(";", 1)
                         code = int(code_s)
                         mod = int(mod_s.split(":", 1)[0])
-                        if code in (10, 13) and mod >= 5:
-                            return ALT_ENTER  # Ctrl+Enter (kitty)
+                        if mod & 4:
+                            if code in (10, 13):
+                                return ALT_ENTER  # Ctrl+Enter (kitty)
+                            if 65 <= code <= 90 or 97 <= code <= 122:
+                                letter = chr(code).lower()
+                                if mod & 1:
+                                    return f"CTRL_SHIFT_{letter.upper()}"
+                                return CTRL_M if letter == "m" else f"CTRL_{letter.upper()}"
                     except (ValueError, IndexError):
                         pass
                 return 27

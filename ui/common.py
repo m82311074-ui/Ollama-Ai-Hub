@@ -3,6 +3,8 @@ system status (CPU / RAM / GPU)."""
 from __future__ import annotations
 
 import curses
+import shutil
+import subprocess
 
 # --- color pairs ---------------------------------------------------------
 C_HEADER = 1
@@ -32,6 +34,25 @@ DBOX_V = "║"
 
 # --- key sentinels -------------------------------------------------------
 ALT_ENTER = "ALT_ENTER"
+CTRL_M = "CTRL_M"
+
+
+def is_ctrl_key(key, letter: str, *, shift: bool = False) -> bool:
+    """Match Ctrl+letter from raw terminal control bytes or Kitty CSI-u.
+
+    Ctrl+M shares the byte value with Enter on traditional terminals, so it is
+    intentionally recognized only when the terminal sends an explicit key
+    event (for example Kitty's keyboard protocol).
+    """
+    letter = letter.lower()
+    if shift:
+        return key == f"CTRL_SHIFT_{letter.upper()}"
+    if letter == "m":
+        # Ctrl+M is Enter on many terminals; Ctrl+P is a usable fallback.
+        return key == CTRL_M or (isinstance(key, int) and key == 16)
+    if key == f"CTRL_{letter.upper()}":
+        return True
+    return isinstance(key, int) and key == (ord(letter) & 0x1F)
 
 ESCAPE_KEYS    = (27, "\x1b")
 ENTER_KEYS     = (13, curses.KEY_ENTER, "\r")
@@ -157,6 +178,40 @@ def wrap_text(text: str, width: int) -> list[str]:
 
 
 # --- MultiLineEditor -----------------------------------------------------
+_EDITOR_CLIPBOARD = [""]
+
+def _set_editor_clipboard(text: str) -> None:
+    _EDITOR_CLIPBOARD[0] = text
+    commands = []
+    if shutil.which("wl-copy"):
+        commands.append(["wl-copy"])
+    if shutil.which("xclip"):
+        commands.append(["xclip", "-selection", "clipboard"])
+    for command in commands:
+        try:
+            subprocess.run(command, input=text, text=True, timeout=0.5,
+                           check=True, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+            return
+        except (OSError, subprocess.SubprocessError):
+            continue
+
+def _get_editor_clipboard() -> str:
+    commands = []
+    if shutil.which("wl-paste"):
+        commands.append(["wl-paste", "--no-newline"])
+    if shutil.which("xclip"):
+        commands.append(["xclip", "-selection", "clipboard", "-o"])
+    for command in commands:
+        try:
+            result = subprocess.run(command, text=True, timeout=0.5,
+                                    check=True, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL)
+            return result.stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return _EDITOR_CLIPBOARD[0]
+
 class MultiLineEditor:
     def __init__(self, initial: str = ""):
         self.lines: list[str] = initial.split("\n") if initial else [""]
@@ -164,6 +219,41 @@ class MultiLineEditor:
         self.cursor_col = len(self.lines[0]) if initial else 0
         self.scroll_line = 0
         self._pending: list[int] = []
+        self.selection: tuple[int, int] | None = None
+
+    @property
+    def _clipboard(self) -> str:
+        return _get_editor_clipboard()
+
+    def _offset(self, line: int, col: int) -> int:
+        return sum(len(part) + 1 for part in self.lines[:line]) + col
+
+    def _set_text(self, text: str) -> None:
+        self.lines = text.split("\n")
+        self.cursor_line = len(self.lines) - 1
+        self.cursor_col = len(self.lines[-1])
+        self.scroll_line = max(0, self.cursor_line)
+        self._pending = []
+
+    def _selected_text(self) -> str:
+        if self.selection is None:
+            return ""
+        start, end = sorted(self.selection)
+        return self.text[start:end]
+
+    def _replace_selection(self, replacement: str = "") -> bool:
+        if self.selection is None:
+            return False
+        start, end = sorted(self.selection)
+        updated = self.text[:start] + replacement + self.text[end:]
+        self._set_text(updated)
+        # Place the cursor just after replacement.
+        pos = start + len(replacement)
+        before = updated[:pos].split("\n")
+        self.cursor_line = len(before) - 1
+        self.cursor_col = len(before[-1])
+        self.selection = None
+        return True
 
     @property
     def text(self) -> str:
@@ -178,6 +268,7 @@ class MultiLineEditor:
         self.cursor_col = 0
         self.scroll_line = 0
         self._pending = []
+        self.selection = None
 
     def insert_newline(self) -> None:
         cur = self.lines[self.cursor_line]
@@ -188,6 +279,17 @@ class MultiLineEditor:
         self.cursor_col = 0
 
     def _insert(self, s: str) -> None:
+        if "\n" in s:
+            line = self.lines[self.cursor_line]
+            before, after = line[:self.cursor_col], line[self.cursor_col:]
+            pieces = s.split("\n")
+            self.lines[self.cursor_line] = before + pieces[0]
+            for offset, part in enumerate(pieces[1:], 1):
+                self.lines.insert(self.cursor_line + offset, part)
+            self.cursor_line += len(pieces) - 1
+            self.lines[self.cursor_line] += after
+            self.cursor_col = len(pieces[-1])
+            return
         line = self.lines[self.cursor_line]
         self.lines[self.cursor_line] = (
             line[:self.cursor_col] + s + line[self.cursor_col:]
@@ -208,8 +310,43 @@ class MultiLineEditor:
 
     def handle(self, key) -> None:
         if key == ALT_ENTER:
+            self._replace_selection()
             self.insert_newline()
             return
+        if is_ctrl_key(key, "a"):
+            self.selection = (0, len(self.text))
+            return
+        if is_ctrl_key(key, "c"):
+            if self.selection is not None:
+                _set_editor_clipboard(self._selected_text())
+            return
+        if is_ctrl_key(key, "x"):
+            if self.selection is not None:
+                _set_editor_clipboard(self._selected_text())
+                self._replace_selection()
+            return
+        if is_ctrl_key(key, "v"):
+            had_selection = self.selection is not None
+            clipboard = self._clipboard
+            if had_selection:
+                self._replace_selection(clipboard)
+            elif clipboard:
+                self._insert(clipboard)
+            return
+        if self.selection is not None:
+            if key_in(key, (curses.KEY_LEFT, curses.KEY_RIGHT, curses.KEY_UP,
+                            curses.KEY_DOWN, curses.KEY_HOME, curses.KEY_END)):
+                start, end = sorted(self.selection)
+                pos = start if key_in(key, (curses.KEY_LEFT, curses.KEY_UP,
+                                             curses.KEY_HOME)) else end
+                before = self.text[:pos].split("\n")
+                self.cursor_line, self.cursor_col = len(before) - 1, len(before[-1])
+                self.selection = None
+                return
+            if key_in(key, BACKSPACE_KEYS) or key_eq(key, curses.KEY_DC) or is_printable(key):
+                self._replace_selection()
+                if key_in(key, BACKSPACE_KEYS) or key_eq(key, curses.KEY_DC):
+                    return
         if key_in(key, BACKSPACE_KEYS):
             if self._pending:
                 self._pending = []
@@ -295,7 +432,15 @@ class MultiLineEditor:
                 start = 0
             visible = line[start:start + width - 2]
             attr = curses.A_BOLD if active else 0
-            safe_addstr(win, y + i, x, visible, attr)
+            sel_start, sel_end = ((sorted(self.selection)) if self.selection
+                                  else (-1, -1))
+            line_offset = self._offset(line_idx, 0)
+            for j, ch in enumerate(visible):
+                absolute = line_offset + start + j
+                ch_attr = attr
+                if sel_start <= absolute < sel_end:
+                    ch_attr |= curses.A_REVERSE
+                safe_addstr(win, y + i, x + j, ch, ch_attr, 1)
             if active and line_idx == self.cursor_line:
                 cx = x + (self.cursor_col - start)
                 if x <= cx < x + width - 1:

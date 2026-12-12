@@ -1,0 +1,640 @@
+════════════════════════════════════════════════════════════════════
+ANA GÖREV:
+BANA HTML DEN MARİO YAPIN VE YAPABİLECEĞİNİZİN EN İYİSİNİ YAPIN
+
+EK GÖREV (son):
+TAM TEŞEKKÜLLÜ BİR MARİO OYUNU İSTİYORUM YAPABİLECEĞİNİZİN EN İYİSİNİ YAPIN
+
+Aktif ajanlar: reviewer, developer, tester
+════════════════════════════════════════════════════════════════════
+
+─── REVIEWER ───
+Görev Analizi:
+
+Görev, HTML dilinde Mario karakterini oluşturmak istediğinizi belirtmektedir. Bu görevin temel amacı, HTML bilgisini ve basit CSS kullanarak görsel bir karakter oluşturmak olacaktır.
+
+Gereksinimler:
+1. HTML dilinin temel bilgilerine sahip olmalı.
+2. Basit CSS bilgisi gerektiği yönünden, temel CSS özelliklerine sahip olmalı.
+
+Olası Tuzaklar:
+1. HTML ve CSS'i yanlış bir şekilde kullanma, yani kodlar doğru bir şekilde işlenmesini zorlayabilir.
+2. Görsel açıdan, karakterin doğru bir şekilde oluşturulması zor olabilir. Örneğin, Mario'nun gözlüğü, elleri, ayakları gibi ayrı ayrı oluşturulması gerekmektedir.
+
+En İyi Yeterli Yaklaşım:
+1. HTML'yi kullanarak Mario'nun temel yapılarını oluşturun (örn: gövde, baş, gözlük, el, ayak).
+2. CSS'yi kullanarak her bir bölümün rengini ve şeklini belirleyin.
+3. Görsel açıdan, Mario'nun tüm parçalarının doğru bir şekilde yer almasını sağlayın.
+
+Öneri Listesi:
+
+1. HTML dosyanızda Mario'nun tüm parçalarını içeren bir div oluşturun (örn: <div id="mario"></div>).
+2. Mario'nun gövdesini içeren bir div oluşturun ve CSS ile ona rengi ve şekli verin (örn: <div id="mario-body"></div>).
+3. Gövde içinde Mario'nun başını içeren bir div oluşturun ve CSS ile ona rengi ve şekli verin (örn: <div id="mario-head"></div>).
+4. Gövde içinde Mario'nun gözlüğünü içeren iki ayrı div oluşturun ve CSS ile ona rengi ve şekli verin (örn: <div id="mario-eye"></div>).
+5. Gövde içinde Mario'nun elini içeren iki ayrı div oluşturun ve CSS ile ona rengi ve şekli verin (örn: <div id="mario-arm"></div>).
+6. Gövde içinde Mario'nun ayaklarını içeren iki ayrı div oluşturun ve CSS ile ona rengi ve şekli verin (örn: <div id="mario-leg"></div>).
+7. CSS dosyanızda, her bir Mario parçasının rengini ve şekli belirleyin. Örneğin: #mario-body {background-color: red; height: 100px; width: 50px;} gibi.
+8. HTML dosyanızda ve CSS dosyanızda, her bir Mario parçasının doğru bir şekilde yer almasını sağlamak için CSS'yi kullanarak görsel düzenlemeleri yapın.
+
+Yanıtlar:
+
+Görevin temel amacı, HTML ve CSS'i kullanarak görsel bir Mario karakteri oluşturmak. Bu görevi gerçekleştirebilmek için, HTML'yi kullanarak karakterin parçalarını oluşturmanız ve CSS'yi kullanarak her bir parçayı rengi ve şekli belirlemesi gerekmektedir. Görsel açıdan, Mario'nun tüm parçalarının doğru bir şekilde yer almasını sağlamanız gerekmektedir. Yanıtlar, her bir Mario parçasının rengini ve şekli belirleyerek ve görsel düzenlemeleri yaparak, Mario'nun tüm parçalarının doğru bir şekilde yer almasını sağlamaktadır.
+
+─── DEVELOPER (İterasyon 1) ───
+### index.html
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mario Oyunu</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(to bottom, #87CEEB, #1E90FF);
+            font-family: 'Press Start 2P', cursive, Arial, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+        }
+
+        .game-container {
+            position: relative;
+            width: 800px;
+            height: 500px;
+            background-color: rgba(0, 0, 0, 0.7);
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+            overflow: hidden;
+        }
+
+        .game-title {
+            text-align: center;
+            padding: 15px;
+            font-size: 24px;
+            color: #FFD700;
+            text-shadow: 3px 3px 0 #000;
+            letter-spacing: 2px;
+        }
+
+        .game-screen {
+            position: relative;
+            width: 100%;
+            height: calc(100% - 80px);
+            background-color: #87CEEB;
+            overflow: hidden;
+        }
+
+        .ground {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 50px;
+            background: linear-gradient(to bottom, #8B4513, #654321);
+            z-index: 10;
+        }
+
+        .mario {
+            position: absolute;
+            bottom: 50px;
+            left: 100px;
+            width: 40px;
+            height: 60px;
+            z-index: 20;
+        }
+
+        .mario-body {
+            position: absolute;
+            width: 30px;
+            height: 40px;
+            background-color: #FF0000;
+            border-radius: 15px 15px 0 0;
+            top: 10px;
+            left: 5px;
+        }
+
+        .mario-head {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background-color: #FFD700;
+            border-radius: 50%;
+            top: 0;
+            left: 5px;
+        }
+
+        .mario-eye {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background-color: #000;
+            border-radius: 50%;
+            top: 10px;
+        }
+
+        .mario-eye.left {
+            left: 8px;
+        }
+
+        .mario-eye.right {
+            right: 8px;
+        }
+
+        .mario-glasses {
+            position: absolute;
+            width: 20px;
+            height: 5px;
+            background-color: #000;
+            top: 15px;
+            left: 5px;
+            border-radius: 2px;
+        }
+
+        .mario-arm {
+            position: absolute;
+            width: 8px;
+            height: 20px;
+            background-color: #FFD700;
+            top: 20px;
+        }
+
+        .mario-arm.left {
+            left: 0;
+            transform: rotate(-15deg);
+        }
+
+        .mario-arm.right {
+            right: 0;
+            transform: rotate(15deg);
+        }
+
+        .mario-leg {
+            position: absolute;
+            width: 12px;
+            height: 20px;
+            background-color: #0000FF;
+            bottom: 0;
+        }
+
+        .mario-leg.left {
+            left: 5px;
+        }
+
+        .mario-leg.right {
+            right: 5px;
+        }
+
+        .goomba {
+            position: absolute;
+            bottom: 50px;
+            width: 30px;
+            height: 30px;
+            background-color: #8B4513;
+            border-radius: 50% 50% 0 0;
+            z-index: 15;
+        }
+
+        .goomba-eye {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background-color: #fff;
+            border-radius: 50%;
+            top: 8px;
+        }
+
+        .goomba-eye.left {
+            left: 6px;
+        }
+
+        .goomba-eye.right {
+        right: 6px;
+        }
+
+        .goomba-pupil {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background-color: #000;
+            border-radius: 50%;
+            top: 2px;
+        }
+
+        .goomba-pupil.left {
+            left: 1px;
+        }
+
+        .goomba-pupil.right {
+            right: 1px;
+        }
+
+        .coin {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle at 30% 30%, #FFD700, #FFA500);
+            border-radius: 50%;
+            box-shadow: 0 0 8px #FFD700;
+            z-index: 15;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 14px;
+            color: #FFD700;
+        }
+
+        .score-board {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 18px;
+            color: #FFD700;
+        }
+
+        .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 30;
+        }
+
+        .start-button {
+            padding: 15px 30px;
+            font-size: 20px;
+            background-color: #FFD700;
+            color: #000;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 30px;
+            font-family: 'Press Start 2P', cursive, Arial, sans-serif;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.7);
+        }
+
+        .start-button:hover {
+            background-color: #FFA500;
+        }
+
+        .instructions {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 12px;
+            max-width: 80%;
+        }
+
+        .game-over {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 30;
+        }
+
+        .game-over h2 {
+            color: #FF0000;
+            font-size: 36px;
+            margin-bottom: 20px;
+            text-shadow: 3px 3px 0 #000;
+        }
+
+        .final-score {
+            color: #FFD700;
+            font-size: 24px;
+            margin-bottom: 30px;
+        }
+
+        .restart-button {
+            padding: 15px 30px;
+            font-size: 20px;
+            background-color: #FFD700;
+            color: #000;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: 'Press Start 2P', cursive, Arial, sans-serif;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.7);
+        }
+
+        .restart-button:hover {
+            background-color: #FFA500;
+        }
+
+        .cloud {
+            position: absolute;
+            background-color: rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            z-index: 5;
+        }
+
+        .cloud-1 {
+            top: 50px;
+            left: 100px;
+            width: 60px;
+            height: 30px;
+        }
+
+        .cloud-2 {
+            top: 120px;
+            right: 150px;
+            width: 80px;
+            height: 40px;
+        }
+
+        .cloud-3 {
+            top: 80px;
+            left: 400px;
+            width: 70px;
+            height: 35px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="game-title">MARIO OYUNU</h1>
+        
+        <div class="game-screen">
+            <!-- Bulutlar -->
+            <div class="cloud cloud-1"></div>
+            <div class="cloud cloud-2"></div>
+            <div class="cloud cloud-3"></div>
+            
+            <!-- Oyun başlangıç ekranı -->
+            <div class="start-screen" id="startScreen">
+                <h2>MARIO OYUNU</h2>
+                <p>Jump to avoid enemies!</p>
+                <button class="start-button" onclick="startGame()">BAŞLA</button>
+                <div class="instructions">
+                    <p>Kontroller: SPACE - Zıpla, A - Sol, D - Sağ</p>
+                    <p>Para toplayarak puan kazan!</p>
+                </div>
+            </div>
+            
+            <!-- Oyun bitiş ekranı -->
+            <div class="game-over" id="gameOver">
+                <h2>OYUN BİTTİ</h2>
+                <div class="final-score">Puan: <span id="finalScore">0</span></div>
+                <button class="restart-button" onclick="restartGame()">TEKRAR Oyna</button>
+            </div>
+            
+            <!-- Oyuncu -->
+            <div class="mario" id="mario">
+                <div class="mario-head">
+                    <div class="mario-eye left"></div>
+                    <div class="mario-eye right"></div>
+                    <div class="mario-glasses"></div>
+                </div>
+                <div class="mario-body"></div>
+                <div class="mario-arm left"></div>
+                <div class="mario-arm right"></div>
+                <div class="mario-leg left"></div>
+                <div class="mario-leg right"></div>
+            </div>
+            
+            <!-- Zemin -->
+            <div class="ground"></div>
+            
+            <!-- Puan alanı -->
+            <div class="score-board">
+                Puan: <span id="score">0</span>
+            </div>
+            
+            <!-- Kontroller -->
+            <div class="controls">
+                Kontroller: SPACE - Zıpla, A - Sol, D - Sağ
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Oyun değişkenleri
+        let gameRunning = false;
+        let score = 0;
+        let marioPosition = { x: 100, y: 400 };
+        let isJumping = false;
+        let jumpHeight = 0;
+        let gravity = 0.5;
+        let jumpPower = -12;
+        let gameSpeed = 5;
+        let enemies = [];
+        let coins = [];
+        let keys = {};
+        
+        // DOM elementleri
+        const marioElement = document.getElementById('mario');
+        const scoreElement = document.getElementById('score');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOver');
+        const finalScoreElement = document.getElementById('finalScore');
+        
+        // Klavye olayları
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            if (e.key === ' ' && !isJumping && gameRunning) {
+                jump();
+            }
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+        
+        // Zıpla
+        function jump() {
+            if (!isJumping) {
+                isJumping = true;
+                jumpHeight = 0;
+            }
+        }
+        
+        // Oyun başlat
+        function startGame() {
+            gameRunning = true;
+            score = 0;
+            updateScore();
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            
+            // Yeni düşmanlar ve para üret
+            generateEnemies();
+            generateCoins();
+            
+            // Oyun döngüsünü başlat
+            gameLoop();
+        }
+        
+        // Oyunu yeniden başlat
+        function restartGame() {
+            startGame();
+        }
+        
+        // Puan güncelle
+        function updateScore() {
+            scoreElement.textContent = score;
+        }
+        
+        // Düşman üret
+        function generateEnemies() {
+            setInterval(() => {
+                if (!gameRunning) return;
+                
+                const enemy = document.createElement('div');
+                enemy.className = 'goomba';
+                enemy.style.right = '-30px';
+                enemy.style.bottom = '50px';
+                document.querySelector('.game-screen').appendChild(enemy);
+                
+                enemies.push({
+                    element: enemy,
+                    x: 800,
+                    y: 450,
+                    width: 30,
+                    height: 30
+                });
+            }, 2000);
+        }
+        
+        // Para üret
+        function generateCoins() {
+            setInterval(() => {
+                if (!gameRunning) return;
+                
+                const coin = document.createElement('div');
+                coin.className = 'coin';
+                coin.style.right = '-20px';
+                coin.style.bottom = Math.random() * 300 + 100 + 'px';
+                document.querySelector('.game-screen').appendChild(coin);
+                
+                coins.push({
+                    element: coin,
+                    x: 800,
+                    y: parseInt(coin.style.bottom),
+                    width: 20,
+                    height: 20
+                });
+            }, 1500);
+        }
+        
+        // Oyun döngüsü
+        function gameLoop() {
+            if (!gameRunning) return;
+            
+            // Mario hareketi
+            if (keys['a'] || keys['A']) {
+                marioPosition.x = Math.max(0, marioPosition.x - 5);
+            }
+            if (keys['d'] || keys['D']) {
+                marioPosition.x = Math.min(760, marioPosition.x + 5);
+            }
+            
+            // Zıplama
+            if (isJumping) {
+                jumpHeight += jumpPower;
+                marioPosition.y += jumpHeight;
+                
+                if (marioPosition.y >= 400) {
+                    marioPosition.y = 400;
+                    isJumping = false;
+                    jumpHeight = 0;
+                }
+            }
+            
+            // Mario pozisyonunu güncelle
+            marioElement.style.left = marioPosition.x + 'px';
+            marioElement.style.bottom = marioPosition.y + 'px';
+            
+            // Düşman hareketi
+            enemies.forEach((enemy, index) => {
+                enemy.x -= gameSpeed;
+                enemy.element.style.right = (800 - enemy.x) + 'px';
+                
+                // Düşman ekrandan çıkarsa sil
+                if (enemy.x < -30) {
+                    enemy.element.remove();
+                    enemies.splice(index, 1);
+                }
+                
+                // Çarpışma kontrolü
+                if (
+                    marioPosition.x < enemy.x + enemy.width &&
+                    marioPosition.x + 40 > enemy.x &&
+                    marioPosition.y < enemy.y + enemy.height &&
+                    marioPosition.y + 60 > enemy.y
+                ) {
+                    gameOver();
+                }
+            });
+            
+            // Para hareketi ve toplama
+            coins.forEach((coin, index) => {
+                coin.x -= gameSpeed;
+                coin.element.style.right = (800 - coin.x) + 'px';
+                
+                // Para ekrandan çıkarsa sil
+                if (coin.x < -20) {
+                    coin.element.remove();
+                    coins.splice(index, 1);
+                }
+                
+                // Çarpışma kontrolü
+                if (
+                    marioPosition.x < coin.x + coin.width &&
+                    marioPosition.x + 40 > coin.x &&
+                    marioPosition.y < coin.y + coin.height &&
+                    marioPosition.y + 60 > coin.y
+                ) {
+                    // Para toplandı
+                    coin.element.remove();
+                    coins.splice(index, 1);
+                    score += 100;
+                    updateScore();
+                }
+            });
+            
+            // Oyun hızını artır
+            gameSpeed += 0.005;
+            
+            // Devam et
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Oyun bitir
+        function gameOver() {
+            gameRunning = false;
+            finalScoreElement.textContent = score;
+            gameOverScreen.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
+
+─── TESTER (İterasyon 1)  [VERDICT: PASS] ───
+İşte Mario Oyununu oynama deneyiminiz için HTML belgesi. Bu belgenin, Mario Oyununu oynayabileceğiniz ve oynayabileceğiniz gerçek bir oyun olmadığını, yalnızca görsel öğelerle oluşturulmuş bir demo olduğunu unutmayın. Bu belgenin, başlangıç ekranında "BAŞLA" düğmesine tıkladığınızda Mario oyununu başlatabilirsiniz. Diğer tıklamalar, Mario'yu sol, sağ veya yukarıza basarken çalışacaktır. Denemek için HTML belgenizi bir web tarayıcıda açın. İyi eğlenceler!
